@@ -97,7 +97,21 @@ export class ProductService {
 	}
 
 	async deleteProduct(id: number) {
-		const [res] = await this.pool().execute<OkPacket>('DELETE FROM product WHERE product_id = ?', [id]);
+	const conn = await this.pool().getConnection();
+	try {
+		await conn.beginTransaction();
+		await conn.execute(
+			`UPDATE product_purchase SET variant_id = NULL
+			 WHERE variant_id IN (SELECT variant_id FROM product_variant WHERE product_id = ?)`, [id]);
+		await conn.execute('DELETE FROM product_variant WHERE product_id = ?', [id]);
+		const [res] = await conn.execute<OkPacket>('DELETE FROM product WHERE product_id = ?', [id]);
+		await conn.commit();
 		return res.affectedRows > 0;
+	} catch (e) {
+		await conn.rollback();
+		throw e;
+	} finally {
+		conn.release();
 	}
+}
 }

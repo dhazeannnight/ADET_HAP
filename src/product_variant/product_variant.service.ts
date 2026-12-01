@@ -91,7 +91,19 @@ export class ProductVariantService {
 	}
 
 	async deleteProductVariant(id: number) {
-		const [res] = await this.pool().execute<OkPacket>(`DELETE FROM product_variant WHERE variant_id = ?`, [id],);
+	const conn = await this.pool().getConnection();
+	try {
+		await conn.beginTransaction();
+		// keep PO history, just detach it
+		await conn.execute('UPDATE product_purchase SET variant_id = NULL WHERE variant_id = ?', [id]);
+		const [res] = await conn.execute<OkPacket>('DELETE FROM product_variant WHERE variant_id = ?', [id]);
+		await conn.commit();
 		return res.affectedRows > 0;
+	} catch (e) {
+		await conn.rollback();
+		throw e;
+	} finally {
+		conn.release();
+	}
 	}
 }

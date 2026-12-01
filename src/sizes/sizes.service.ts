@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { RowDataPacket, OkPacket } from 'mysql2';
 
@@ -69,7 +69,12 @@ export class SizesService {
 	}
 
 	async deleteSize(id: number) {
-		const [res] = await this.pool().execute<OkPacket>('DELETE FROM sizes WHERE size_id = ?', [id]);
-		return res.affectedRows > 0;
+	const [rows] = await this.pool().execute<RowDataPacket[]>(
+		'SELECT COUNT(*) AS n FROM product_variant WHERE size_id = ?', [id]);
+	if (rows[0].n > 0) {
+		throw new ConflictException(`This size is used by ${rows[0].n} variant(s). Remove or change those variants first.`);
 	}
+	const [res] = await this.pool().execute<OkPacket>('DELETE FROM sizes WHERE size_id = ?', [id]);
+	return res.affectedRows > 0;
+}
 }
