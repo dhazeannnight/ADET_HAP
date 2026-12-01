@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('purchase_order')
 export class PurchaseOrderController {
-	constructor(private purchaseOrderService: PurchaseOrderService) {}
+	constructor(private purchaseOrderService: PurchaseOrderService) { }
 
 	// Get all purchase orders (protected)
 	@UseGuards(JwtAuthGuard)
@@ -22,13 +22,20 @@ export class PurchaseOrderController {
 
 	// Create purchase order (open - for demo)
 	@Post()
-	async create(@Body() body: { supplier_id: number; 
-		employee_id: number; purchase_order_date: string; purchase_expected_date: string; 
-		purchase_order_status: string; purchase_order_received_date?: string;}) {
-		return this.purchaseOrderService.createPurchaseOrder(
-			body.supplier_id, body.employee_id, body.purchase_order_date, 
-			body.purchase_expected_date, body.purchase_order_status, body.purchase_order_received_date,
-		);
+	async create(@Body() body: {
+		supplier_id: number;
+		employee_id: number;
+		purchase_order_date?: string;
+		purchase_expected_date?: string;
+		purchase_order_status?: string;
+		purchase_order_received_date?: string;
+		// fields the frontend sends
+		order_date?: string;
+		status?: string;
+		variant_id?: number;
+		quantity?: number;
+	}) {
+		return this.purchaseOrderService.createPurchaseOrder(body);
 	}
 
 	// Update purchase order (protected)
