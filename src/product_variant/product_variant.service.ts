@@ -28,7 +28,7 @@ export class ProductVariantService {
 
 	async findById(id: number) {
 		const [rows] = await this.pool().execute<RowDataPacket[]>(
-			`SELECT * FROM product_variant WHERE product_variant_id = ?`,
+			`SELECT * FROM product_variant WHERE variant_id = ?`,
 			[id],
 		);
 		return rows[0];
@@ -85,13 +85,13 @@ export class ProductVariantService {
 
 		if (fields.length === 0) return await this.findById(id);
 		values.push(id);
-		const sql = `UPDATE product_variant SET ${fields.join(', ')} WHERE product_variant_id = ?`;
+		const sql = `UPDATE product_variant SET ${fields.join(', ')} WHERE variant_id = ?`;
 		await this.pool().execute(sql, values);
 		return this.findById(id);
 	}
 
 	async deleteProductVariant(id: number) {
-		const [res] = await this.pool().execute<OkPacket>(`DELETE FROM product_variant WHERE product_variant_id = ?`, [id],);
+		const [res] = await this.pool().execute<OkPacket>(`DELETE FROM product_variant WHERE variant_id = ?`, [id],);
 		return res.affectedRows > 0;
 	}
 }
