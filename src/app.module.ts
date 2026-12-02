@@ -11,10 +11,11 @@ import { SupplierModule } from './supplier/supplier.module';
 import { ProductVariantModule } from './product_variant/product_variant.module';
 import { PurchaseOrderModule } from './purchase_order/purchase_order.module';
 import { ProductPurchaseModule } from './product_purchase/product_purchase.module';
+import { FavoriteModule } from './favorite/favorite.module';
 
 @Module({
   imports: [DatabaseModule, UsersModule, AuthModule, EmployeeModule, CategoryModule, ProductModule, 
-    SizesModule, ColorModule, SupplierModule, ProductVariantModule, PurchaseOrderModule, ProductPurchaseModule],
+    SizesModule, ColorModule, SupplierModule, ProductVariantModule, PurchaseOrderModule, ProductPurchaseModule, FavoriteModule],
 })
 
 export class AppModule {}
