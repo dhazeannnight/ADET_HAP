@@ -4,7 +4,7 @@ import { RowDataPacket, OkPacket } from 'mysql2';
 
 @Injectable()
 export class ProductVariantService {
-	constructor(private db: DatabaseService) {}
+	constructor(private db: DatabaseService) { }
 
 	private pool = () => this.db.getPool();
 
@@ -14,16 +14,19 @@ export class ProductVariantService {
 		variant_stock_quantity: number,
 		variant_location: string,
 		variant_status: string,
-		variant_last_restock_date: string) {
+		variant_last_restock_date: string,
+		variant_image: string | null = null) {
 
 		const [result] = await this.pool().execute<OkPacket>(
 			`INSERT INTO product_variant (product_id, size_id, color_id, variant_stock_quantity, 
-			variant_location, variant_status, variant_last_restock_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			variant_location, variant_status, variant_last_restock_date, variant_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			[product_id, size_id, color_id, variant_stock_quantity,
-				variant_location, variant_status, variant_last_restock_date],
+				variant_location, variant_status, variant_last_restock_date, variant_image ?? null],
 		);
-		return { id: result.insertId, product_id, size_id, color_id, variant_stock_quantity,
-			variant_location, variant_status, variant_last_restock_date };
+		return {
+			id: result.insertId, product_id, size_id, color_id, variant_stock_quantity,
+			variant_location, variant_status, variant_last_restock_date
+		};
 	}
 
 	async findById(id: number) {
@@ -42,11 +45,17 @@ export class ProductVariantService {
 	}
 
 	async updateProductVariant(id: number, partial: {
-		product_id?: number; size_id?: number; color_id?: number; 
+		product_id?: number; size_id?: number; color_id?: number;
 		variant_stock_quantity?: number; variant_location?: string;
-		variant_status?: string; variant_last_restock_date?: string;}) {
+		variant_status?: string; variant_last_restock_date?: string; variant_image?: string | null;
+	}) {
 		const fields: string[] = [];
 		const values: any[] = [];
+
+		if (partial.variant_image !== undefined) {
+			fields.push('variant_image = ?');
+			values.push(partial.variant_image || null);
+		}
 
 		if (partial.product_id) {
 			fields.push('product_id = ?');
@@ -91,19 +100,19 @@ export class ProductVariantService {
 	}
 
 	async deleteProductVariant(id: number) {
-	const conn = await this.pool().getConnection();
-	try {
-		await conn.beginTransaction();
-		// keep PO history, just detach it
-		await conn.execute('UPDATE product_purchase SET variant_id = NULL WHERE variant_id = ?', [id]);
-		const [res] = await conn.execute<OkPacket>('DELETE FROM product_variant WHERE variant_id = ?', [id]);
-		await conn.commit();
-		return res.affectedRows > 0;
-	} catch (e) {
-		await conn.rollback();
-		throw e;
-	} finally {
-		conn.release();
-	}
+		const conn = await this.pool().getConnection();
+		try {
+			await conn.beginTransaction();
+			// keep PO history, just detach it
+			await conn.execute('UPDATE product_purchase SET variant_id = NULL WHERE variant_id = ?', [id]);
+			const [res] = await conn.execute<OkPacket>('DELETE FROM product_variant WHERE variant_id = ?', [id]);
+			await conn.commit();
+			return res.affectedRows > 0;
+		} catch (e) {
+			await conn.rollback();
+			throw e;
+		} finally {
+			conn.release();
+		}
 	}
 }

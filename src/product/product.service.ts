@@ -4,27 +4,30 @@ import { RowDataPacket, OkPacket } from 'mysql2';
 
 @Injectable()
 export class ProductService {
-	constructor(private db: DatabaseService) {}
+	constructor(private db: DatabaseService) { }
 
 	private pool = () => this.db.getPool();
 
 	async createProduct(category_id: number,
-		product_name: string, 
+		product_name: string,
 		product_brand: string | null,
 		product_price: number | null,
 		product_type: string,
 		product_gender: string,
 		product_age_group: string,
-		product_status: string) {
+		product_status: string,
+		product_image: string | null = null) {
 
 		const [result] = await this.pool().execute<OkPacket>(
 			`INSERT INTO product (category_id, product_name, product_brand, product_price, product_type, product_gender, 
-			product_age_group, product_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			product_age_group, product_status, product_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[category_id, product_name, product_brand ?? null, product_price ?? null, product_type,
-			product_gender, product_age_group, product_status],
+				product_gender, product_age_group, product_status, product_image ?? null],
 		);
-		return { id: result.insertId, category_id, product_name, product_brand: product_brand ?? null, 
-			product_price: product_price ?? null, product_type, product_gender, product_age_group, product_status };
+		return {
+			id: result.insertId, category_id, product_name, product_brand: product_brand ?? null,
+			product_price: product_price ?? null, product_type, product_gender, product_age_group, product_status
+		};
 	}
 
 	async findById(id: number) {
@@ -45,9 +48,15 @@ export class ProductService {
 	async updateProduct(id: number, partial: {
 		category_id?: number; product_name?: string; product_brand?: string | null;
 		product_price?: number | null; product_type?: string; product_gender?: string;
-		product_age_group?: string; product_status?: string;}) {
+		product_age_group?: string; product_status?: string; product_image?: string | null;
+	}) {
 		const fields: string[] = [];
 		const values: any[] = [];
+
+		if (partial.product_image !== undefined) {
+			fields.push('product_image = ?');
+			values.push(partial.product_image || null);
+		}
 
 		if (partial.category_id !== undefined) {
 			fields.push('category_id = ?');
@@ -97,21 +106,21 @@ export class ProductService {
 	}
 
 	async deleteProduct(id: number) {
-	const conn = await this.pool().getConnection();
-	try {
-		await conn.beginTransaction();
-		await conn.execute(
-			`UPDATE product_purchase SET variant_id = NULL
+		const conn = await this.pool().getConnection();
+		try {
+			await conn.beginTransaction();
+			await conn.execute(
+				`UPDATE product_purchase SET variant_id = NULL
 			 WHERE variant_id IN (SELECT variant_id FROM product_variant WHERE product_id = ?)`, [id]);
-		await conn.execute('DELETE FROM product_variant WHERE product_id = ?', [id]);
-		const [res] = await conn.execute<OkPacket>('DELETE FROM product WHERE product_id = ?', [id]);
-		await conn.commit();
-		return res.affectedRows > 0;
-	} catch (e) {
-		await conn.rollback();
-		throw e;
-	} finally {
-		conn.release();
+			await conn.execute('DELETE FROM product_variant WHERE product_id = ?', [id]);
+			const [res] = await conn.execute<OkPacket>('DELETE FROM product WHERE product_id = ?', [id]);
+			await conn.commit();
+			return res.affectedRows > 0;
+		} catch (e) {
+			await conn.rollback();
+			throw e;
+		} finally {
+			conn.release();
+		}
 	}
-}
 }
