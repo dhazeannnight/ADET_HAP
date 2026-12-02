@@ -12,10 +12,12 @@ import { ProductVariantModule } from './product_variant/product_variant.module';
 import { PurchaseOrderModule } from './purchase_order/purchase_order.module';
 import { ProductPurchaseModule } from './product_purchase/product_purchase.module';
 import { FavoriteModule } from './favorite/favorite.module';
+import { RestockRequestModule } from './restock_request/restock_request.module';
 
 @Module({
   imports: [DatabaseModule, UsersModule, AuthModule, EmployeeModule, CategoryModule, ProductModule, 
-    SizesModule, ColorModule, SupplierModule, ProductVariantModule, PurchaseOrderModule, ProductPurchaseModule, FavoriteModule],
+    SizesModule, ColorModule, SupplierModule, ProductVariantModule, PurchaseOrderModule, 
+    ProductPurchaseModule, FavoriteModule, RestockRequestModule],
 })
 
 export class AppModule {}
