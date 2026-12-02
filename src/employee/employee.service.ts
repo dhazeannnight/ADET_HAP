@@ -4,7 +4,7 @@ import { RowDataPacket, OkPacket } from 'mysql2';
 
 @Injectable()
 export class EmployeeService {
-    constructor(private db: DatabaseService) {}
+    constructor(private db: DatabaseService) { }
 
     private pool = () => this.db.getPool();
 
@@ -52,74 +52,78 @@ export class EmployeeService {
         );
         return rows[0];
     }
-    
+
     async getAll() {
         const [rows] = await this.pool().execute<RowDataPacket[]>(
             'SELECT * FROM employee',
-        );return rows;
+        ); return rows;
     }
 
-    async updateEmployee(id: number, partial: {user_id?: number;
+    async updateEmployee(id: number, partial: {
+        user_id?: number;
         employee_first_name?: string; employee_last_name?: string;
         employee_position?: string; employee_contact_number?: string;
-        employee_email?: string; employee_status?: string;}) {
-            const before = await this.findById(id);
-            const fields: string[] = [];
-            const values: any[] = [];
-            
-            if (partial.user_id !== undefined) {
-                fields.push('user_id = ?');
-                values.push(partial.user_id);
-            }
-            
-            if (partial.employee_first_name) {
-                fields.push('employee_first_name = ?');
-                values.push(partial.employee_first_name);
-            }
-            
-            if (partial.employee_last_name) {
-                fields.push('employee_last_name = ?');
-                values.push(partial.employee_last_name);
-            }
-            
-            if (partial.employee_position) {
-                fields.push('employee_position = ?');
-                values.push(partial.employee_position);
-            }
-            
-            if (partial.employee_contact_number) {
-                fields.push('employee_contact_number = ?');
-                values.push(partial.employee_contact_number);
-            }
-            
-            if (partial.employee_email) {
-                fields.push('employee_email = ?');
-                values.push(partial.employee_email);
-            }
-            
-            if (partial.employee_status) {
-                fields.push('employee_status = ?');
-                values.push(partial.employee_status);
-            }
-            
-            if (fields.length === 0) return before;
-            values.push(id);
-            const sql = `UPDATE employee SET ${fields.join(', ')} WHERE employee_id = ?`;
-            await this.pool().execute(sql, values);
+        employee_email?: string; employee_status?: string;
+    }) {
+        const before = await this.findById(id);
+        const fields: string[] = [];
+        const values: any[] = [];
 
-            const after = await this.findById(id);
-
-            // if the employee was linked to a different account, the old one goes back to 'user'
-            if (before?.user_id && before.user_id !== after?.user_id) {
-                await this.setUserRole(before.user_id, 'user');
-            }
-            // the linked account gets the role that matches the position
-            if (after?.user_id) {
-                await this.setUserRole(after.user_id, this.roleForPosition(after.employee_position));
-            }
-
-            return after;
+        if (partial.user_id !== undefined) {
+            fields.push('user_id = ?');
+            values.push(partial.user_id);
         }
+
+        if (partial.employee_first_name) {
+            fields.push('employee_first_name = ?');
+            values.push(partial.employee_first_name);
+        }
+
+        if (partial.employee_last_name) {
+            fields.push('employee_last_name = ?');
+            values.push(partial.employee_last_name);
+        }
+
+        const newPosition =
+            partial.employee_position ?? (partial as any).employee_role ?? (partial as any).role;
+        if (newPosition) {
+            fields.push('employee_position = ?');
+            values.push(newPosition);
+        }
+
+        if (partial.employee_contact_number) {
+            fields.push('employee_contact_number = ?');
+            values.push(partial.employee_contact_number);
+        }
+
+        if (partial.employee_email) {
+            fields.push('employee_email = ?');
+            values.push(partial.employee_email);
+        }
+
+        if (partial.employee_status) {
+            fields.push('employee_status = ?');
+            values.push(partial.employee_status);
+        }
+
+        if (fields.length === 0) return before;
+        values.push(id);
+        const sql = `UPDATE employee SET ${fields.join(', ')} WHERE employee_id = ?`;
+        await this.pool().execute(sql, values);
+
+        const after = await this.findById(id);
+
+        // if the employee was linked to a different account, the old one goes back to 'user'
+        if (before?.user_id && before.user_id !== after?.user_id) {
+            await this.setUserRole(before.user_id, 'user');
+        }
+        // the linked account gets the role that matches the position
+        if (after?.user_id) {
+            await this.setUserRole(after.user_id, this.roleForPosition(after.employee_position));
+        }
+
+        return after;
+    }
 
     async deleteEmployee(id: number) {
         const emp = await this.findById(id);
