@@ -136,10 +136,37 @@ export class PurchaseOrderService {
 	}
 
 	async deletePurchaseOrder(id: number) {
+		// remember what this order was for, before the lines are removed
+		const [lines] = await this.pool().execute<RowDataPacket[]>(
+			`SELECT pp.variant_id,
+			        DATE_FORMAT(pp.created_at, '%Y-%m-%d %H:%i:%s') AS line_created,
+			        po.purchase_order_received_date AS received,
+			        LOWER(po.purchase_order_status) AS status
+			 FROM product_purchase pp
+			 JOIN purchase_order po ON po.purchase_order_id = pp.purchase_order_id
+			 WHERE pp.purchase_order_id = ?`, [id]);
+
 		// lines reference the order, so remove them first
 		await this.pool().execute('DELETE FROM product_purchase WHERE purchase_order_id = ?', [id]);
 		const [res] = await this.pool().execute<OkPacket>(
 			'DELETE FROM purchase_order WHERE purchase_order_id = ?', [id]);
-		return res.affectedRows > 0;
+		const deleted = res.affectedRows > 0;
+
+		// an order that never arrived is gone, so its staff request goes back to Approved
+		if (deleted) {
+			for (const l of lines) {
+				const arrived = l.received || ['received', 'completed', 'delivered'].includes(l.status);
+				if (!l.variant_id || arrived) continue;
+				await this.pool().execute(
+					`UPDATE restock_request SET status = 'Approved'
+					 WHERE request_id = (
+					   SELECT request_id FROM (
+					     SELECT request_id FROM restock_request
+					     WHERE variant_id = ? AND status = 'Ordered' AND created_at <= ?
+					     ORDER BY created_at DESC LIMIT 1
+					   ) t)`, [l.variant_id, l.line_created]);
+			}
+		}
+		return deleted;
 	}
 }

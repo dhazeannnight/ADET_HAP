@@ -57,7 +57,7 @@ export class RestockRequestService {
     return rows;
   }
 
-  // manager: Pending -> Approved/Declined, Approved -> Ordered
+  // manager: Pending -> Approved/Declined, Approved -> Ordered, Declined/Ordered -> Pending (reopen)
   async decide(id: number, body: { status?: string; manager_note?: string }) {
     const cur = await this.findById(id);
     if (!cur) throw new NotFoundException('Request not found.');
@@ -66,10 +66,26 @@ export class RestockRequestService {
     const allowed: Record<string, string[]> = {
       Pending: ['Approved', 'Declined'],
       Approved: ['Ordered'],
+      Declined: ['Pending'],
+      Ordered: ['Pending'],
     };
     if (!next || !(allowed[cur.status] ?? []).includes(next)) {
       throw new BadRequestException(`Cannot change a ${cur.status} request to ${next ?? '(nothing)'}.`);
     }
+
+    // reopening an Ordered request is only OK if its purchase order no longer exists
+    if (cur.status === 'Ordered' && next === 'Pending') {
+      const [po] = await this.pool().execute<RowDataPacket[]>(
+        `SELECT 1 FROM product_purchase
+         WHERE variant_id = ?
+           AND created_at >= (SELECT created_at FROM restock_request WHERE request_id = ?)
+         LIMIT 1`, [cur.variant_id, id]);
+      if (po.length) {
+        throw new BadRequestException(
+          'This request still has a purchase order. Delete that order first, then reopen.');
+      }
+    }
+
     const mNote = (body.manager_note ?? '').trim().slice(0, 255) || cur.manager_note || null;
     await this.pool().execute(
       'UPDATE restock_request SET status = ?, manager_note = ? WHERE request_id = ?', [next, mNote, id]);
