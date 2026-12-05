@@ -11,15 +11,14 @@ export class CategoryService {
 	async createCategory(category_name: string,
 		category_type: string,
 		category_section: string,
-		category_status: string) {
-		// const hashed = await bcrypt.hash(password, 10);
-
+		category_status: string,
+		category_image?: string) {
 		const [result] = await this.pool().execute<OkPacket>(
 			`INSERT INTO category (category_name, category_type,
-			category_section, category_status) VALUES (?, ?, ?, ?)`,
-			[category_name, category_type, category_section, category_status],
+			category_section, category_status, category_image) VALUES (?, ?, ?, ?, ?)`,
+			[category_name, category_type, category_section, category_status, category_image ?? null],
 		);
-		return { id: result.insertId, category_name, category_type, category_section, category_status };
+		return { id: result.insertId, category_name, category_type, category_section, category_status, category_image: category_image ?? null };
 	}
 
 	async findById(id: number) {
@@ -39,7 +38,8 @@ export class CategoryService {
 
 	async updateCategory(id: number, partial: {
 		category_name?: string; category_type?: string;
-		category_section?: string; category_status?: string;}) {
+		category_section?: string; category_status?: string;
+		category_image?: string;}) {
 		const fields: string[] = [];
 		const values: any[] = [];
 
@@ -61,6 +61,11 @@ export class CategoryService {
 		if (partial.category_status) {
 			fields.push('category_status = ?');
 			values.push(partial.category_status);
+		}
+
+		if (partial.category_image !== undefined) {
+			fields.push('category_image = ?');
+			values.push(partial.category_image || null);
 		}
 
 		if (fields.length === 0) return await this.findById(id);

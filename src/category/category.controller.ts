@@ -24,10 +24,11 @@ export class CategoryController {
 	@Post()
 	async create(@Body() body: { category_name: string;
 		category_type: string; category_section: string;
-		category_status: string;}) {
+		category_status: string; category_image?: string;}) {
 		return this.categoryService.createCategory(
 			body.category_name, body.category_type,
-			body.category_section, body.category_status
+			body.category_section, body.category_status,
+			body.category_image
 		);
 	}
 
